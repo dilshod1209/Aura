@@ -1,0 +1,147 @@
+// ===============================================================
+// Assumed Data Model
+// ===============================================================
+//
+// Collection: users
+// Document ID: uid
+// Fields:
+//   - uid: string (required, immutable)
+//   - email: string (required, format: email)
+//   - role: string (required, enum: ['admin', 'student'])
+//   - displayName: string (optional)
+//   - createdAt: timestamp (required)
+//
+// Collection: students
+// Document ID: studentId
+// Fields:
+//   - fullName: string (required, size: 1-100)
+//   - school: string (required, size: 1-100)
+//   - region: string (required, size: 1-50)
+//   - age: number (optional, range: 5-100)
+//   - createdAt: timestamp (required)
+//
+// Collection: results
+// Document ID: resultId
+// Fields:
+//   - studentId: string (required)
+//   - auraColor: string (required, size: 1-20)
+//   - personalityType: string (required, size: 1-100)
+//   - careerMatches: list (required, size: 0-10)
+//   - aiReport: string (optional, size: 0-10000)
+//   - answers: map (required)
+//   - createdAt: timestamp (required)
+//
+// Collection: questions
+// Document ID: questionId
+// Fields:
+//   - text: string (required, size: 1-500)
+//   - category: string (required, size: 1-50)
+//   - options: list (required, size: 2-10)
+//   - order: number (required)
+//
+// ===============================================================
+
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isAuthenticated() &&
+        (get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin' ||
+         (request.auth.token.email == "dilshodallaberdiyev57@gmail.com" && request.auth.token.email_verified == true));
+    }
+
+    function isValidEmail(email) {
+      return email is string && email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$");
+    }
+
+    function isRecent(time) {
+      return time > request.time - duration.value(5, 'm') && time <= request.time;
+    }
+
+    // ===============================================================
+    // Domain Validators
+    // ===============================================================
+
+    function isValidUser(data) {
+      return data.keys().hasAll(['uid', 'email', 'role', 'createdAt']) &&
+             data.uid is string &&
+             isValidEmail(data.email) &&
+             data.role in ['admin', 'student'] &&
+             data.createdAt is timestamp;
+    }
+
+    function isValidStudent(data) {
+      return data.keys().hasAll(['fullName', 'school', 'region', 'createdAt']) &&
+             data.fullName is string && data.fullName.size() >= 1 && data.fullName.size() <= 100 &&
+             data.school is string && data.school.size() >= 1 && data.school.size() <= 100 &&
+             data.region is string && data.region.size() >= 1 && data.region.size() <= 50 &&
+             data.createdAt is timestamp;
+    }
+
+    function isValidResult(data) {
+      return data.keys().hasAll(['studentId', 'auraColor', 'personalityType', 'careerMatches', 'answers', 'createdAt']) &&
+             data.studentId is string &&
+             data.auraColor is string && data.auraColor.size() <= 20 &&
+             data.personalityType is string && data.personalityType.size() <= 100 &&
+             data.careerMatches is list &&
+             data.answers is map &&
+             data.createdAt is timestamp;
+    }
+
+    function isValidQuestion(data) {
+      return data.keys().hasAll(['text', 'category', 'options', 'order']) &&
+             data.text is string && data.text.size() <= 500 &&
+             data.category is string &&
+             data.options is list &&
+             data.order is number;
+    }
+
+    // ===============================================================
+    // Rules
+    // ===============================================================
+
+    match /users/{uid} {
+      allow read: if isOwner(uid) || isAdmin();
+      allow create: if isAuthenticated() && isValidUser(request.resource.data) && (isOwner(uid) || isAdmin());
+      allow update: if isAdmin() && isValidUser(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    match /students/{studentId} {
+      allow read: if isAdmin();
+      allow create: if isValidStudent(request.resource.data);
+      allow update: if isAdmin() && isValidStudent(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    match /results/{resultId} {
+      allow read: if isAdmin();
+      allow create: if isValidResult(request.resource.data);
+      allow update: if isAdmin() && isValidResult(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    match /questions/{questionId} {
+      allow read: if true; // Publicly readable for the assessment
+      allow write: if isAdmin() && isValidQuestion(request.resource.data);
+    }
+
+    // Default deny
+    match /{path=**} {
+      allow read, write: if false;
+    }
+  }
+}

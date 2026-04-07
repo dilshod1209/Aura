@@ -1,0 +1,80 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "System users, primarily admins.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "email": { "type": "string", "format": "email" },
+        "role": { "type": "string", "enum": ["admin", "student"] },
+        "displayName": { "type": "string" },
+        "photoURL": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "role"]
+    },
+    "Student": {
+      "title": "Student",
+      "description": "Students who take the assessment.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "fullName": { "type": "string" },
+        "school": { "type": "string" },
+        "region": { "type": "string" },
+        "age": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "lastResultId": { "type": "string" }
+      },
+      "required": ["fullName", "school", "region"]
+    },
+    "Result": {
+      "title": "Result",
+      "description": "Assessment results for a student.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "studentId": { "type": "string" },
+        "auraColor": { "type": "string" },
+        "personalityType": { "type": "string" },
+        "careerMatches": { "type": "array" },
+        "aiReport": { "type": "string" },
+        "answers": { "type": "object" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["studentId", "auraColor", "personalityType", "createdAt"]
+    },
+    "Question": {
+      "title": "Question",
+      "description": "Psychological assessment questions.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "text": { "type": "string" },
+        "category": { "type": "string" },
+        "options": { "type": "array" },
+        "order": { "type": "number" }
+      },
+      "required": ["text", "category", "options", "order"]
+    }
+  },
+  "firestore": {
+    "/users/{uid}": {
+      "schema": "User",
+      "description": "Admin user profiles."
+    },
+    "/students/{studentId}": {
+      "schema": "Student",
+      "description": "Registered students."
+    },
+    "/results/{resultId}": {
+      "schema": "Result",
+      "description": "Test results."
+    },
+    "/questions/{questionId}": {
+      "schema": "Question",
+      "description": "Assessment questions."
+    }
+  }
+}
